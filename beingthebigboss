@@ -1,0 +1,96 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+
+
+// ————————————————
+// Prototype « Big Boss » — Jeu de gestion minimal
+// Version: 0.1 (single-file React component)
+// Notes:
+// - Code original, aucune ressource/texte/asset du jeu d'origine n'est réutilisé.
+// - Sauvegarde locale (localStorage)
+// - Mécaniques: création d'entreprise, secteurs, clients/fournisseurs, employés,
+// R&D, marketing, prêts, événements aléatoires, réputation & part de marché.
+// - Contrôles: Play/Pause, Avancer d’un jour, Réinitialiser
+// ————————————————
+
+
+// Types utilitaires
+
+
+type SectorKey = "Tech" | "Agro" | "Énergie" | "Retail" | "Services";
+
+
+interface Company {
+name: string;
+sector: SectorKey;
+cash: number; // trésorerie
+debt: number; // dette en cours
+employees: number;
+suppliers: number; // nombre de fournisseurs actifs
+clients: number; // nombre de clients actifs
+reputation: number; // 0-100
+marketShare: number; // 0-100 (relative, fictif)
+capacity: number; // capacité de production/service
+day: number; // jour courant
+}
+
+
+interface GameState {
+company: Company;
+isRunning: boolean;
+speedMs: number; // cadence d'avancement automatique
+messageLog: string[];
+}
+
+
+// Paramètres par secteur
+const SECTOR_PARAMS: Record<SectorKey, {
+basePrice: [number, number]; // prix moyen par client (min, max)
+baseCost: [number, number]; // coût moyen par fournisseur (min, max)
+demandVolatility: number; // volatilité de la demande
+repWeight: number; // influence de la réputation
+}> = {
+Tech: { basePrice: [1200, 2400], baseCost: [400, 900], demandVolatility: 0.08, repWeight: 1.2 },
+Agro: { basePrice: [400, 900], baseCost: [150, 400], demandVolatility: 0.05, repWeight: 0.9 },
+Énergie: { basePrice: [800, 1600], baseCost: [300, 700], demandVolatility: 0.06, repWeight: 1.0 },
+Retail: { basePrice: [60, 180], baseCost: [20, 80], demandVolatility: 0.10, repWeight: 0.8 },
+Services: { basePrice: [200, 600], baseCost: [40, 160], demandVolatility: 0.07, repWeight: 1.1 },
+};
+
+
+// Helpers aléatoires
+const rand = (min: number, max: number) => Math.random() * (max - min) + min;
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+
+// Événements aléatoires
+interface RandomEvent {
+id: string;
+label: string;
+effect: (c: Company) => Company;
+weight: number;
+}
+
+
+const EVENTS: RandomEvent[] = [
+{
+id: "press_positive",
+label: "Couverture média positive: +réputation, +clients",
+weight: 3,
+effect: (c) => ({
+...c,
+reputation: clamp(c.reputation + 6 + Math.random() * 6, 0, 100),
+clients: c.clients + 1 + Math.floor(Math.random() * 3),
+}),
+},
+{
+id: "press_negative",
+label: "Bad buzz: -réputation, perte de clients",
+weight: 2,
+effect: (c) => ({
+...c,
+reputation: clamp(c.reputation - (4 + Math.random() * 8), 0, 100),
+clients: Math.max(0, c.clients - (1 + Math.floor(Math.random() * 2))),
+}),
+},
+{
+}
